@@ -240,8 +240,8 @@ def dltyped(  # noqa: C901, PLR0915
             nonlocal signature
             nonlocal dltype_hints
 
-            # Skip validation when in torch compilation, because dltype validation causes graph breaks.
-            if _dependency_utilities.is_torch_compiling():
+            # Skip validation during compilation when requested through the context manager.
+            if _dependency_utilities.should_skip_validation():
                 return func(*args, **kwargs)
 
             dltype_hints = _maybe_get_type_hints(dltype_hints, func)
@@ -333,7 +333,7 @@ def _make_validated_namedtuple_new(
 
     def validated_new(cls_inner: type[NT], *args: Any, **kwargs: Any) -> NT:  # noqa: ANN401 (these actually can be any type)
         """Create and validate a NamedTuple instance."""
-        if _dependency_utilities.is_torch_compiling():
+        if _dependency_utilities.should_skip_validation():
             return original_new(cls, *args, **kwargs)
 
         instance = original_new(cls_inner, *args, **kwargs)
@@ -470,7 +470,7 @@ def dltyped_dataclass(
             """A new __init__ method that validates the fields after initialization."""
             # First call the original __init__
             original_init(self, *args, **kwargs)
-            if _dependency_utilities.is_torch_compiling():
+            if _dependency_utilities.should_skip_validation():
                 return
 
             validate_fields(self)

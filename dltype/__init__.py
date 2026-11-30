@@ -14,6 +14,7 @@ from dltype._lib._dependency_utilities import (
     is_numpy_available,
     is_torch_available,
     raise_for_missing_dependency,
+    skip_validation_during_compile,
 )
 from dltype._lib._dtypes import SUPPORTED_TENSOR_TYPES
 from dltype._lib._errors import (
@@ -160,4 +161,5 @@ __all__ = [
     "dltyped",
     "dltyped_dataclass",
     "dltyped_namedtuple",
+    "skip_validation_during_compile",
 ]
