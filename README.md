@@ -133,6 +133,9 @@ with skip_validation_during_compile():
 result = compiled_add(torch.randn(2, 3), torch.randn(2, 3))  # Reuses the graph without DLType checks.
 ```
 
+> [!NOTE]
+> The ContextVar value is currently baked into the trace with `assume_constant_result`, without a cache guard. A graph traced inside the context therefore keeps skipping DLType checks after the context exits. After raising the minimum PyTorch version to 2.14, DLType can use Dynamo's native ContextVar guard so a changed context state triggers retracing. See the related [PyTorch PR](https://github.com/pytorch/pytorch/pull/186965) and [issue](https://github.com/pytorch/pytorch/issues/186449).
+
 ## Pydantic model typing
 
 ```python

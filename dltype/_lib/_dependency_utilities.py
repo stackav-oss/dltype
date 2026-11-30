@@ -29,12 +29,24 @@ except ImportError:
     torch_jit_unused = _empty_wrapper
     torch = None
 
-try:
+if torch is not None:
+    try:
+        torch_major, torch_minor = (
+            int(part) for part in torch.__version__.split("+", maxsplit=1)[0].split(".")[:2]
+        )
+    except (AttributeError, TypeError, ValueError):
+        torch_major, torch_minor = 0, 0
+else:
+    torch_major, torch_minor = 0, 0
+
+if (torch_major, torch_minor) >= (2, 3):
     from torch.compiler import (
         assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
     )
     from torch.compiler import is_compiling
-except ImportError:
+elif (torch_major, torch_minor) >= (2, 0):
+    from torch._dynamo import assume_constant_result, is_compiling
+else:
     assume_constant_result = None
     is_compiling = None
 
@@ -63,7 +75,7 @@ def _decorate_with_assume_constant_result(fn: typing.Callable[P, Ret]) -> typing
     return typing.cast("typing.Callable[P, Ret]", decorator(fn))
 
 
-# TODO: Raise the PyTorch minimum to >=2.14.0 and remove this workaround once native
+# TODO: Raise the Torch dependencies to >=2.14.0 and remove this workaround once native
 # ContextVar guards are available: https://github.com/pytorch/pytorch/pull/186965
 # (issue: https://github.com/pytorch/pytorch/issues/186449).
 # assume_constant_result bakes this ContextVar value into the trace without a cache
