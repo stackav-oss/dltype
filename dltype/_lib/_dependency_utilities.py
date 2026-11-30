@@ -30,15 +30,13 @@ except ImportError:
     torch = None
 
 try:
-    from torch.compiler import (
-        assume_constant_result as _torch_assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
-    )
-    from torch.compiler import (
-        is_compiling as _torch_is_compiling,
+    from torch.compiler import (  # pyright: ignore[reportUnknownVariableType]
+        assume_constant_result,
+        is_compiling,
     )
 except ImportError:
-    _torch_is_compiling = None
-    _torch_assume_constant_result = None
+    assume_constant_result = None
+    is_compiling = None
 
 _skip_validation_during_compile: ContextVar[bool] = ContextVar(
     "dltype_skip_validation_during_compile", default=False
@@ -51,9 +49,9 @@ def _is_torch_available() -> bool:
 
 def is_torch_compiling() -> bool:
     """Check whether PyTorch is currently compiling a function."""
-    if not _is_torch_available() or _torch_is_compiling is None:
+    if not _is_torch_available() or is_compiling is None:
         return False
-    return _torch_is_compiling()
+    return is_compiling()
 
 
 def should_skip_validation() -> bool:
@@ -61,15 +59,15 @@ def should_skip_validation() -> bool:
     return is_torch_compiling() and _is_validation_skip_enabled()
 
 
-def _assume_constant_result(fn: typing.Callable[P, Ret]) -> typing.Callable[P, Ret]:
-    if _torch_assume_constant_result is None:
+def _decorate_with_assume_constant_result(fn: typing.Callable[P, Ret]) -> typing.Callable[P, Ret]:
+    if assume_constant_result is None:
         return fn
 
-    decorator = typing.cast("typing.Any", _torch_assume_constant_result)
+    decorator = typing.cast("typing.Any", assume_constant_result)
     return typing.cast("typing.Callable[P, Ret]", decorator(fn))
 
 
-@_assume_constant_result
+@_decorate_with_assume_constant_result
 def _is_validation_skip_enabled() -> bool:
     return _skip_validation_during_compile.get()
 
