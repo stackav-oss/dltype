@@ -324,6 +324,36 @@ def dltyped(  # noqa: C901, PLR0915
 NT = TypeVar("NT", bound=NamedTuple)
 
 
+def _make_validated_namedtuple_new(
+    cls: type[NT],
+    dltype_fields: dict[str, tuple[DLTypeAnnotation | None, ...]],
+) -> Callable[..., NT]:
+    """Create a NamedTuple constructor that validates DLType fields eagerly."""
+    original_new = cls.__new__
+
+    def validated_new(cls_inner: type[NT], *args: Any, **kwargs: Any) -> NT:  # noqa: ANN401 (these actually can be any type)
+        """Create and validate a NamedTuple instance."""
+        if _dependency_utilities.is_torch_compiling():
+            return original_new(cls, *args, **kwargs)
+
+        instance = original_new(cls_inner, *args, **kwargs)
+        ctx = _dltype_context.DLTypeContext()
+        for field_name, annotation in dltype_fields.items():
+            field_index = cls._fields.index(field_name)
+            value = instance[field_index]
+            ctx.add(field_name, _resolve_value(value, annotation), _resolve_types(annotation))
+
+        try:
+            ctx.assert_context()
+        except _errors.DLTypeError as e:
+            e.set_context(cls.__name__)
+            raise
+
+        return instance
+
+    return validated_new
+
+
 def dltyped_namedtuple(
     *,
     enabled: bool = not _constants.GLOBAL_DISABLE,
@@ -365,34 +395,10 @@ def dltyped_namedtuple(
             return cls
 
         # Create a new __new__ method that validates on construction
-        original_new = cls.__new__
         original_module = inspect.getmodule(cls)
 
-        def validated_new(cls_inner: type[NT], *args: Any, **kwargs: Any) -> NT:  # noqa: ANN401 (these actually can be any type)
-            """A new __new__ method that validates the fields upon construction."""
-            if _dependency_utilities.is_torch_compiling():
-                return original_new(cls, *args, **kwargs)
-
-            # First create the instance using the original __new__
-            instance = original_new(cls_inner, *args, **kwargs)
-
-            # Then validate all fields with DLType annotations
-            ctx = _dltype_context.DLTypeContext()
-            for field_name, annotation in dltype_fields.items():
-                field_index = cls._fields.index(field_name)
-                value = instance[field_index]
-                ctx.add(field_name, _resolve_value(value, annotation), _resolve_types(annotation))
-
-            # Assert that all fields are valid
-            try:
-                ctx.assert_context()
-            except _errors.DLTypeError as e:
-                e.set_context(cls.__name__)
-                raise
-
-            return instance
-
         # Create the new class with our modified __new__ method
+        validated_new = _make_validated_namedtuple_new(cls, dltype_fields)
         new_cls = type(cls.__name__, (cls,), {"__new__": validated_new})
         new_cls.__module__ = cls.__module__  # Preserve the original module
         setattr(original_module, cls.__name__, new_cls)  # Update the module's reference to the new class
@@ -463,7 +469,8 @@ def dltyped_dataclass(
         def new_init(self: DataclassT, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
             """A new __init__ method that validates the fields after initialization."""
             if _dependency_utilities.is_torch_compiling():
-                return original_init(self, *args, **kwargs)
+                original_init(self, *args, **kwargs)
+                return
 
             # First call the original __init__
             original_init(self, *args, **kwargs)

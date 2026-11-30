@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import pytest
 import torch
 
 import dltype
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @dltype.dltyped_namedtuple()
