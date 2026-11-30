@@ -67,6 +67,7 @@ def _decorate_with_assume_constant_result(fn: typing.Callable[P, Ret]) -> typing
     return typing.cast("typing.Callable[P, Ret]", decorator(fn))
 
 
+# Dynamo cannot trace ContextVar.get(), so evaluate this flag as a trace-time constant.
 @_decorate_with_assume_constant_result
 def _is_validation_skip_enabled() -> bool:
     return _skip_validation_during_compile.get()
