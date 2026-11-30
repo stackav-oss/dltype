@@ -468,12 +468,11 @@ def dltyped_dataclass(
 
         def new_init(self: DataclassT, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
             """A new __init__ method that validates the fields after initialization."""
-            if _dependency_utilities.is_torch_compiling():
-                original_init(self, *args, **kwargs)
-                return
-
             # First call the original __init__
             original_init(self, *args, **kwargs)
+            if _dependency_utilities.is_torch_compiling():
+                return
+
             validate_fields(self)
 
         # Replace the __init__ method
