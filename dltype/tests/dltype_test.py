@@ -584,6 +584,41 @@ class _DummyModule(torch.nn.Module):
         return torch.multiply(x, 2)
 
 
+@dltype.dltyped_namedtuple()
+class Container(NamedTuple):
+    arg: Annotated[torch.Tensor, dltype.IntTensor[None]]
+
+
+class _DummyModuleNamedtuple(torch.nn.Module):
+    def forward(self, x: Container) -> None:
+        assert x is not None
+
+
+def test_torch_compile() -> None:
+    _DummyModule().forward(torch.rand(1, 2, 3, 4))
+
+    with pytest.raises(dltype.DLTypeNDimsError):
+        _DummyModule().forward(torch.rand(1, 2, 3))
+
+    regular_mod = _DummyModule()
+    with warnings.catch_warnings():
+        warnings.simplefilter(category=DeprecationWarning, action="ignore")
+        module = torch.compile(regular_mod)
+        module2 = torch.compile(_DummyModuleNamedtuple())
+
+    arg = torch.rand(1, 2, 3, 4)
+    torch.testing.assert_close(module(arg), regular_mod(arg))
+
+    arg2 = Container(arg=torch.tensor(1))
+    module2(arg2)
+
+    with pytest.raises(dltype.DLTypeNDimsError):
+        module(torch.rand(1, 2, 3))
+
+    # Keep this test's process-wide compile cache out of the fullgraph tests.
+    torch.compiler.reset()
+
+
 def test_jit_trace() -> None:
     with warnings.catch_warnings():
         warnings.simplefilter(category=DeprecationWarning, action="ignore")
