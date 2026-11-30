@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import typing
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator
 
 Ret = typing.TypeVar("Ret")
 P = typing.ParamSpec("P")
@@ -28,9 +30,19 @@ except ImportError:
     torch = None
 
 try:
-    from torch.compiler import is_compiling as _torch_is_compiling
+    from torch.compiler import (
+        assume_constant_result as _torch_assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
+    )
+    from torch.compiler import (
+        is_compiling as _torch_is_compiling,
+    )
 except ImportError:
     _torch_is_compiling = None
+    _torch_assume_constant_result = None
+
+_skip_validation_during_compile: ContextVar[bool] = ContextVar(
+    "dltype_skip_validation_during_compile", default=False
+)
 
 
 def _is_torch_available() -> bool:
@@ -42,6 +54,34 @@ def is_torch_compiling() -> bool:
     if not _is_torch_available() or _torch_is_compiling is None:
         return False
     return _torch_is_compiling()
+
+
+def should_skip_validation() -> bool:
+    """Check whether compilation validation skipping has been opted into."""
+    return is_torch_compiling() and _is_validation_skip_enabled()
+
+
+def _assume_constant_result(fn: typing.Callable[P, Ret]) -> typing.Callable[P, Ret]:
+    if _torch_assume_constant_result is None:
+        return fn
+
+    decorator = typing.cast("typing.Any", _torch_assume_constant_result)
+    return typing.cast("typing.Callable[P, Ret]", decorator(fn))
+
+
+@_assume_constant_result
+def _is_validation_skip_enabled() -> bool:
+    return _skip_validation_during_compile.get()
+
+
+@contextmanager
+def skip_validation_during_compile() -> Generator[None, None, None]:
+    """Skip DLType validation while tracing calls made in this context."""
+    token = _skip_validation_during_compile.set(True)
+    try:
+        yield
+    finally:
+        _skip_validation_during_compile.reset(token)
 
 
 try:

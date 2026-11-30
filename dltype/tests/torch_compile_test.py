@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import typing
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, NamedTuple, TypeVar, cast
 
 import pytest
 import torch
@@ -12,6 +13,13 @@ import dltype
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+CompileTarget = TypeVar("CompileTarget")
+
+
+def _compile_fullgraph(target: CompileTarget) -> CompileTarget:
+    compile_function = typing.cast("typing.Any", torch).compile
+    return cast("CompileTarget", compile_function(target, fullgraph=True, backend="eager"))
 
 
 @dltype.dltyped_namedtuple()
@@ -53,10 +61,14 @@ def test_torch_compile_fullgraph_dltyped_function() -> None:
     with pytest.raises(dltype.DLTypeNDimsError):
         square(torch.randn(2, 3, 1))
 
-    # fullgraph=True makes unsupported warning handling fail instead of silently
-    # introducing a graph break.
-    compiled_square = torch.compile(square, fullgraph=True, backend="eager")
-    _assert_compiled_matches_eager(square, compiled_square)
+    with dltype.skip_validation_during_compile():
+        with pytest.raises(dltype.DLTypeNDimsError):
+            square(torch.randn(2, 3, 1))
+
+        # fullgraph=True makes unsupported warning handling fail instead of silently
+        # introducing a graph break.
+        compiled_square = _compile_fullgraph(square)
+        _assert_compiled_matches_eager(square, compiled_square)
 
 
 def test_torch_compile_fullgraph_dltyped_self_scope() -> None:
@@ -76,23 +88,26 @@ def test_torch_compile_fullgraph_dltyped_self_scope() -> None:
     with pytest.raises(dltype.DLTypeShapeError):
         eager_module(torch.randn(2, 4))
 
-    # fullgraph=True makes unsupported Protocol checks fail instead of silently
-    # introducing a graph break.
-    compiled_module = torch.compile(eager_module, fullgraph=True, backend="eager")
-    _assert_compiled_matches_eager(eager_module, compiled_module)
+    with dltype.skip_validation_during_compile():
+        # fullgraph=True makes unsupported Protocol checks fail instead of silently
+        # introducing a graph break.
+        compiled_module = _compile_fullgraph(eager_module)
+        _assert_compiled_matches_eager(eager_module, compiled_module)
 
 
 def test_torch_compile_fullgraph_dltyped_namedtuple() -> None:
     def scale(tensor: torch.Tensor) -> torch.Tensor:
         return _TorchCompileNamedTuple(xyz=tensor).xyz * 2
 
-    compiled_scale = torch.compile(scale, fullgraph=True, backend="eager")
-    _assert_compiled_matches_eager(scale, compiled_scale)
+    with dltype.skip_validation_during_compile():
+        compiled_scale = _compile_fullgraph(scale)
+        _assert_compiled_matches_eager(scale, compiled_scale)
 
 
 def test_torch_compile_fullgraph_dltyped_dataclass() -> None:
     def scale(tensor: torch.Tensor) -> torch.Tensor:
         return _TorchCompileDataclass(xyz=tensor).xyz * 2
 
-    compiled_scale = torch.compile(scale, fullgraph=True, backend="eager")
-    _assert_compiled_matches_eager(scale, compiled_scale)
+    with dltype.skip_validation_during_compile():
+        compiled_scale = _compile_fullgraph(scale)
+        _assert_compiled_matches_eager(scale, compiled_scale)
