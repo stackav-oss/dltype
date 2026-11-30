@@ -63,7 +63,11 @@ def _decorate_with_assume_constant_result(fn: typing.Callable[P, Ret]) -> typing
     return typing.cast("typing.Callable[P, Ret]", decorator(fn))
 
 
-# Dynamo cannot trace ContextVar.get(), so evaluate this flag as a trace-time constant.
+# TODO: Raise the PyTorch minimum to >=2.14.0 and remove this workaround once native
+# ContextVar guards are available: https://github.com/pytorch/pytorch/pull/186965
+# (issue: https://github.com/pytorch/pytorch/issues/186449).
+# assume_constant_result bakes this ContextVar value into the trace without a cache
+# guard, so validation stays skipped for that graph after the context manager exits.
 @_decorate_with_assume_constant_result
 def _is_validation_skip_enabled() -> bool:
     return _skip_validation_during_compile.get()

@@ -121,6 +121,18 @@ def add_tensors(
     return x + y
 ```
 
+To skip DLType checks in a compiled graph, run the call that triggers tracing inside `skip_validation_during_compile`. Checks are omitted from that graph on subsequent calls too:
+
+```python
+from dltype import skip_validation_during_compile
+
+compiled_add = torch.compile(add_tensors)
+with skip_validation_during_compile():
+    result = compiled_add(torch.randn(2, 3), torch.randn(2, 3))
+
+result = compiled_add(torch.randn(2, 3), torch.randn(2, 3))  # Reuses the graph without DLType checks.
+```
+
 ## Pydantic model typing
 
 ```python
