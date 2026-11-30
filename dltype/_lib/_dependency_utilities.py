@@ -27,12 +27,21 @@ except ImportError:
     torch_jit_unused = _empty_wrapper
     torch = None
 
+try:
+    from torch.compiler import is_compiling as _torch_is_compiling
+except ImportError:
+    _torch_is_compiling = None
+
+
+def _is_torch_available() -> bool:
+    return torch is not None
+
 
 def is_torch_compiling() -> bool:
     """Check whether PyTorch is currently compiling a function."""
-    if not is_torch_available() or torch is None:
+    if not _is_torch_available() or _torch_is_compiling is None:
         return False
-    return torch.compiler.is_compiling()
+    return _torch_is_compiling()
 
 
 try:
@@ -49,7 +58,7 @@ except ImportError:
 @cache
 def is_torch_available() -> bool:
     """Check if the torch library is available."""
-    return torch is not None
+    return _is_torch_available()
 
 
 @cache
