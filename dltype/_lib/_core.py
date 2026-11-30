@@ -334,7 +334,7 @@ def _make_validated_namedtuple_new(
     def validated_new(cls_inner: type[NT], *args: Any, **kwargs: Any) -> NT:  # noqa: ANN401 (these actually can be any type)
         """Create and validate a NamedTuple instance."""
         if _dependency_utilities.should_skip_validation():
-            return original_new(cls, *args, **kwargs)
+            return original_new(cls_inner, *args, **kwargs)
 
         instance = original_new(cls_inner, *args, **kwargs)
         ctx = _dltype_context.DLTypeContext()

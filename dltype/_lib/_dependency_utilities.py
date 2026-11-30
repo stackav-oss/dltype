@@ -30,10 +30,10 @@ except ImportError:
     torch = None
 
 try:
-    from torch.compiler import (  # pyright: ignore[reportUnknownVariableType]
-        assume_constant_result,
-        is_compiling,
+    from torch.compiler import (
+        assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
     )
+    from torch.compiler import is_compiling
 except ImportError:
     assume_constant_result = None
     is_compiling = None
@@ -43,19 +43,15 @@ _skip_validation_during_compile: ContextVar[bool] = ContextVar(
 )
 
 
-def _is_torch_available() -> bool:
-    return torch is not None
-
-
 def is_torch_compiling() -> bool:
     """Check whether PyTorch is currently compiling a function."""
-    if not _is_torch_available() or is_compiling is None:
+    if torch is None or is_compiling is None:
         return False
     return is_compiling()
 
 
 def should_skip_validation() -> bool:
-    """Check whether compilation validation skipping has been opted into."""
+    """Check whether validation skipping is enabled for compilation."""
     return is_torch_compiling() and _is_validation_skip_enabled()
 
 
@@ -97,7 +93,7 @@ except ImportError:
 @cache
 def is_torch_available() -> bool:
     """Check if the torch library is available."""
-    return _is_torch_available()
+    return torch is not None
 
 
 @cache

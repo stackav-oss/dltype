@@ -65,8 +65,6 @@ def test_torch_compile_fullgraph_dltyped_function() -> None:
         with pytest.raises(dltype.DLTypeNDimsError):
             square(torch.randn(2, 3, 1))
 
-        # fullgraph=True makes unsupported warning handling fail instead of silently
-        # introducing a graph break.
         compiled_square = _compile_fullgraph(square)
         _assert_compiled_matches_eager(square, compiled_square)
 
@@ -89,8 +87,6 @@ def test_torch_compile_fullgraph_dltyped_self_scope() -> None:
         eager_module(torch.randn(2, 4))
 
     with dltype.skip_validation_during_compile():
-        # fullgraph=True makes unsupported Protocol checks fail instead of silently
-        # introducing a graph break.
         compiled_module = _compile_fullgraph(eager_module)
         _assert_compiled_matches_eager(eager_module, compiled_module)
 
@@ -99,9 +95,17 @@ def test_torch_compile_fullgraph_dltyped_namedtuple() -> None:
     def scale(tensor: torch.Tensor) -> torch.Tensor:
         return _TorchCompileNamedTuple(xyz=tensor).xyz * 2
 
+    def wrap(tensor: torch.Tensor) -> _TorchCompileNamedTuple:
+        return _TorchCompileNamedTuple(xyz=tensor)
+
     with dltype.skip_validation_during_compile():
         compiled_scale = _compile_fullgraph(scale)
         _assert_compiled_matches_eager(scale, compiled_scale)
+
+        compiled_wrap = _compile_fullgraph(wrap)
+        result = compiled_wrap(torch.randn(2, 3))
+
+    assert type(result) is _TorchCompileNamedTuple
 
 
 def test_torch_compile_fullgraph_dltyped_dataclass() -> None:
