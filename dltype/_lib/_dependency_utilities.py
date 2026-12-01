@@ -42,8 +42,8 @@ else:
 if (torch_major, torch_minor) >= (2, 3):
     from torch.compiler import (
         assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
+        is_compiling,
     )
-    from torch.compiler import is_compiling
 elif (torch_major, torch_minor) >= (2, 0):
     from torch._dynamo import assume_constant_result, is_compiling
 else:
