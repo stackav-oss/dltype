@@ -47,7 +47,6 @@ if torch is not None:
         assume_constant_result = None
         is_compiling = None
 else:
-    torch_major, torch_minor = 0, 0
     assume_constant_result = None
     is_compiling = None
 
