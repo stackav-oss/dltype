@@ -30,23 +30,24 @@ except ImportError:
     torch = None
 
 if torch is not None:
-    try:
-        torch_major, torch_minor = (
-            int(part) for part in torch.__version__.split("+", maxsplit=1)[0].split(".")[:2]
+    torch_major, torch_minor = (
+        int(part) for part in torch.__version__.split("+", maxsplit=1)[0].split(".")[:2]
+    )
+    if (torch_major, torch_minor) >= (2, 3):
+        from torch.compiler import (
+            assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
+            is_compiling,
         )
-    except (AttributeError, TypeError, ValueError):
-        torch_major, torch_minor = 0, 0
+    elif (torch_major, torch_minor) >= (2, 0):
+        from torch._dynamo import (
+            assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
+            is_compiling,  # pyright: ignore[reportDeprecated]
+        )
+    else:
+        assume_constant_result = None
+        is_compiling = None
 else:
     torch_major, torch_minor = 0, 0
-
-if (torch_major, torch_minor) >= (2, 3):
-    from torch.compiler import (
-        assume_constant_result,  # pyright: ignore[reportUnknownVariableType]
-        is_compiling,
-    )
-elif (torch_major, torch_minor) >= (2, 0):
-    from torch._dynamo import assume_constant_result, is_compiling
-else:
     assume_constant_result = None
     is_compiling = None
 
