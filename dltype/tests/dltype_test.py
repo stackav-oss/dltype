@@ -1815,6 +1815,31 @@ def test_pickle_namedtuple() -> None:
     assert unpickled_obj.other == obj.other
 
 
+def test_namedtuple_decorator_preserves_class_identity() -> None:
+    """The decorated class must stay a plain NamedTuple so tools like torch.compile/torch.export recognize it."""
+
+    class Original(NamedTuple):
+        tensor: Annotated[torch.Tensor, dltype.FloatTensor["b c"]]
+        label: int = 0
+
+    decorated = dltype.dltyped_namedtuple()(Original)
+
+    assert decorated is Original
+    assert Original.__bases__ == (tuple,)
+
+    obj = Original(torch.rand(2, 3))
+    assert type(obj) is Original
+    assert obj.label == 0
+    assert obj._replace(label=1).label == 1
+    assert Original._make([torch.rand(2, 3), 2]).label == 2
+
+    with pytest.raises(dltype.DLTypeNDimsError):
+        Original(torch.rand(2, 3, 4))
+
+    with pytest.raises(TypeError):
+        Original(torch.rand(2, 3), 0, 1)  # pyright: ignore[reportCallIssue]
+
+
 def test_tensor_constraints() -> None:
     @dltype.dltyped()
     def func(

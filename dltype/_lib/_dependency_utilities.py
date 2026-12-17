@@ -67,6 +67,25 @@ def should_skip_validation() -> bool:
     return is_torch_compiling() and _is_validation_skip_enabled()
 
 
+def exclude_from_torch_compile(fn: Callable[P, Ret]) -> Callable[P, Ret]:
+    """
+    Stop TorchDynamo from compiling the frame of `fn` when it is called at runtime (e.g. by reconstructed outputs).
+
+    This does not prevent Dynamo from tracing through calls to `fn`. It is a best-effort no-op when the running torch
+    version does not provide `skip_code`.
+    """
+    if torch is None or (torch_major, torch_minor) < (2, 0):
+        return fn
+
+    try:
+        from torch._dynamo.eval_frame import skip_code
+    except ImportError:  # pragma: no cover
+        return fn
+
+    skip_code(fn.__code__)
+    return fn
+
+
 def _decorate_with_assume_constant_result(fn: typing.Callable[P, Ret]) -> typing.Callable[P, Ret]:
     if assume_constant_result is None:
         return fn

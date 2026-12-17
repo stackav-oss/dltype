@@ -108,6 +108,32 @@ def test_torch_compile_fullgraph_dltyped_namedtuple() -> None:
     assert type(result) is _TorchCompileNamedTuple
 
 
+def test_dltyped_namedtuple_is_recognized_by_dynamo() -> None:
+    # TorchDynamo only constructs NamedTuples directly if it recognizes the class, regression test for issue #52
+    dynamo_utils = pytest.importorskip("torch._dynamo.utils")
+    is_namedtuple_cls = getattr(dynamo_utils, "is_namedtuple_cls", None)
+    if is_namedtuple_cls is None:
+        pytest.skip("is_namedtuple_cls is not available in this torch version")
+
+    assert is_namedtuple_cls(_TorchCompileNamedTuple)
+
+
+def test_torch_compile_fullgraph_dltyped_namedtuple_positional_and_returned() -> None:
+    def build(tensor: torch.Tensor) -> _TorchCompileNamedTuple:
+        return _TorchCompileNamedTuple(tensor * 2)
+
+    with dltype.skip_validation_during_compile():
+        compiled_build = _compile_fullgraph(build)
+        result = compiled_build(torch.ones(2, 3))
+
+    assert type(result) is _TorchCompileNamedTuple
+    torch.testing.assert_close(result.xyz, torch.full((2, 3), 2.0))
+
+    # eager validation is unaffected by having been compiled
+    with pytest.raises(dltype.DLTypeNDimsError):
+        _TorchCompileNamedTuple(torch.ones(3))
+
+
 def test_torch_compile_fullgraph_dltyped_dataclass() -> None:
     def scale(tensor: torch.Tensor) -> torch.Tensor:
         return _TorchCompileDataclass(xyz=tensor).xyz * 2

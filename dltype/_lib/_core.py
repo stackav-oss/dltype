@@ -394,15 +394,18 @@ def dltyped_namedtuple(
         if not dltype_fields:
             return cls
 
-        # Create a new __new__ method that validates on construction
-        original_module = inspect.getmodule(cls)
-
-        # Create the new class with our modified __new__ method
+        # Patch __new__ in place (as dltyped_dataclass does with __init__) rather than subclassing, so the class
+        # stays a plain NamedTuple (bases == (tuple,)) and torch.compile/torch.export can still recognize it.
         validated_new = _make_validated_namedtuple_new(cls, dltype_fields)
-        new_cls = type(cls.__name__, (cls,), {"__new__": validated_new})
-        new_cls.__module__ = cls.__module__  # Preserve the original module
-        setattr(original_module, cls.__name__, new_cls)  # Update the module's reference to the new class
-        return cast("type[NT]", new_cls)
+        # Older TorchDynamo versions re-compile this frame when a compiled graph rebuilds a returned NamedTuple, and
+        # fail inlining the synthetic "namedtuple_<Name>" module of the generated __new__ it wraps.
+        cls.__new__ = staticmethod(_dependency_utilities.exclude_from_torch_compile(validated_new))
+
+        # Preserve existing behavior (the old subclass had a flat qualname and was exposed on its module), which keeps
+        # locally-defined classes picklable.
+        cls.__qualname__ = cls.__name__
+        setattr(inspect.getmodule(cls), cls.__name__, cls)
+        return cls
 
     return _inner_dltyped_namedtuple
 
